@@ -5,6 +5,12 @@ export enum SimpleQueueType {
   Transient,
 }
 
+export enum AckType {
+  Ack,
+  NackRequeue,
+  NackDiscard,
+}
+
 export async function declareAndBind(
   conn: amqp.ChannelModel,
   exchange: string,
@@ -21,6 +27,7 @@ export async function declareAndBind(
   });
 
   await ch.bindQueue(queue.queue, exchange, key);
+
   return [ch, queue];
 }
 
@@ -30,7 +37,7 @@ export async function subscribeJSON<T>(
   queueName: string,
   key: string,
   queueType: SimpleQueueType,
-  handler: (data: T) => void,
+  handler: (data: T) => AckType,
 ): Promise<void> {
   const [ch, queue] = await declareAndBind(
     conn,
@@ -46,9 +53,23 @@ export async function subscribeJSON<T>(
     }
 
     const data = JSON.parse(message.content.toString()) as T;
+    const ackType = handler(data);
 
-    handler(data);
+    switch (ackType) {
+      case AckType.Ack:
+        ch.ack(message);
+        console.log("Ack");
+        break;
 
-    ch.ack(message);
+      case AckType.NackRequeue:
+        ch.nack(message, false, true);
+        console.log("NackRequeue");
+        break;
+
+      case AckType.NackDiscard:
+        ch.nack(message, false, false);
+        console.log("NackDiscard");
+        break;
+    }
   });
 }
