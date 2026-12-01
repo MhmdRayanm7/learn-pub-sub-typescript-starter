@@ -47,14 +47,20 @@ export function handlerMove(
         defender: gs.getPlayerSnap(),
       };
 
-      await publishJSON(
-        publishCh,
-        ExchangePerilTopic,
-        `${WarRecognitionsPrefix}.${gs.getUsername()}`,
-        rw,
-      );
+      try {
+        await publishJSON(
+          publishCh,
+          ExchangePerilTopic,
+          `${WarRecognitionsPrefix}.${gs.getUsername()}`,
+          rw,
+        );
 
-      return AckType.NackRequeue;
+        return AckType.Ack;
+      } catch (err) {
+        console.error("Failed to publish war:", err);
+
+        return AckType.NackRequeue;
+      }
     }
 
     return AckType.NackDiscard;
