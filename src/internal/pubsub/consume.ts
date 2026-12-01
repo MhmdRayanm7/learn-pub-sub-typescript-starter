@@ -41,7 +41,7 @@ export async function subscribeJSON<T>(
   queueName: string,
   key: string,
   queueType: SimpleQueueType,
-  handler: (data: T) => AckType,
+  handler: (data: T) => Promise<AckType> | AckType,
 ): Promise<void> {
   const [ch, queue] = await declareAndBind(
     conn,
@@ -51,13 +51,13 @@ export async function subscribeJSON<T>(
     queueType,
   );
 
-  await ch.consume(queue.queue, (message: amqp.ConsumeMessage | null) => {
+  await ch.consume(queue.queue, async (message: amqp.ConsumeMessage | null) => {
     if (message === null) {
       return;
     }
 
     const data = JSON.parse(message.content.toString()) as T;
-    const ackType = handler(data);
+    const ackType = await handler(data);
 
     switch (ackType) {
       case AckType.Ack:
