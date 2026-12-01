@@ -1,4 +1,5 @@
 import amqp, { type Channel } from "amqplib";
+import { decode } from "@msgpack/msgpack";
 import { ExchangePerilDLX } from "../routing/routing.js";
 
 export enum SimpleQueueType {
@@ -35,20 +36,21 @@ export async function declareAndBind(
   return [ch, queue];
 }
 
-export async function subscribeJSON<T>(
+export async function subscribe<T>(
   conn: amqp.ChannelModel,
   exchange: string,
   queueName: string,
-  key: string,
-  queueType: SimpleQueueType,
+  routingKey: string,
+  simpleQueueType: SimpleQueueType,
   handler: (data: T) => Promise<AckType> | AckType,
+  deserializer: (data: Buffer) => T,
 ): Promise<void> {
   const [ch, queue] = await declareAndBind(
     conn,
     exchange,
     queueName,
-    key,
-    queueType,
+    routingKey,
+    simpleQueueType,
   );
 
   await ch.consume(queue.queue, async (message: amqp.ConsumeMessage | null) => {
@@ -56,7 +58,7 @@ export async function subscribeJSON<T>(
       return;
     }
 
-    const data = JSON.parse(message.content.toString()) as T;
+    const data = deserializer(message.content);
     const ackType = await handler(data);
 
     switch (ackType) {
@@ -76,4 +78,42 @@ export async function subscribeJSON<T>(
         break;
     }
   });
+}
+
+export async function subscribeJSON<T>(
+  conn: amqp.ChannelModel,
+  exchange: string,
+  queueName: string,
+  key: string,
+  queueType: SimpleQueueType,
+  handler: (data: T) => Promise<AckType> | AckType,
+): Promise<void> {
+  await subscribe<T>(
+    conn,
+    exchange,
+    queueName,
+    key,
+    queueType,
+    handler,
+    (data) => JSON.parse(data.toString()) as T,
+  );
+}
+
+export async function subscribeMsgPack<T>(
+  conn: amqp.ChannelModel,
+  exchange: string,
+  queueName: string,
+  key: string,
+  queueType: SimpleQueueType,
+  handler: (data: T) => Promise<AckType> | AckType,
+): Promise<void> {
+  await subscribe<T>(
+    conn,
+    exchange,
+    queueName,
+    key,
+    queueType,
+    handler,
+    (data) => decode(data) as T,
+  );
 }

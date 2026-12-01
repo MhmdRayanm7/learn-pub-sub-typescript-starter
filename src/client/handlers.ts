@@ -69,27 +69,45 @@ export function handlerMove(
 
 export function handlerWar(
   gs: GameState,
+  publishLog: (username: string, message: string) => Promise<void>,
 ): (rw: RecognitionOfWar) => Promise<AckType> {
   return async (rw: RecognitionOfWar) => {
     const outcome = handleWar(gs, rw);
 
-    process.stdout.write("> ");
+    try {
+      switch (outcome.result) {
+        case WarOutcome.NotInvolved:
+          return AckType.NackRequeue;
 
-    switch (outcome.result) {
-      case WarOutcome.NotInvolved:
-        return AckType.NackRequeue;
+        case WarOutcome.NoUnits:
+          return AckType.NackDiscard;
 
-      case WarOutcome.NoUnits:
-        return AckType.NackDiscard;
+        case WarOutcome.OpponentWon:
+        case WarOutcome.YouWon:
+          await publishLog(
+            rw.attacker.username,
+            `${outcome.winner} won a war against ${outcome.loser}`,
+          );
 
-      case WarOutcome.OpponentWon:
-      case WarOutcome.YouWon:
-      case WarOutcome.Draw:
-        return AckType.Ack;
+          return AckType.Ack;
 
-      default:
-        console.error("Unknown war outcome:", outcome);
-        return AckType.NackDiscard;
+        case WarOutcome.Draw:
+          await publishLog(
+            rw.attacker.username,
+            `A war between ${outcome.attacker} and ${outcome.defender} resulted in a draw`,
+          );
+
+          return AckType.Ack;
+
+        default:
+          console.error("Unknown war outcome:", outcome);
+          return AckType.NackDiscard;
+      }
+    } catch (err) {
+      console.error("Failed to publish game log:", err);
+      return AckType.NackRequeue;
+    } finally {
+      process.stdout.write("> ");
     }
   };
 }
