@@ -56,6 +56,11 @@ async function main() {
     },
   );
 
+  if (!process.stdin.isTTY) {
+    console.log("Non-interactive mode: skipping command input.");
+    return;
+  }
+
   printServerHelp();
 
   while (true) {
