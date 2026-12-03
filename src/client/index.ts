@@ -3,6 +3,7 @@ import {
   clientWelcome,
   commandStatus,
   getInput,
+  getMaliciousLog,
   printClientHelp,
   printQuit,
 } from "../internal/gamelogic/gamelogic.js";
@@ -127,7 +128,29 @@ async function main() {
       printQuit();
       process.exit(0);
     } else if (command === "spam") {
-      console.log("Spamming not allowed yet!");
+      if (!words[1]) {
+        console.log("Usage: spam <n>");
+        continue;
+      }
+
+      const n = Number(words[1]);
+
+      if (!Number.isSafeInteger(n) || n <= 0) {
+        console.log("Please enter a positive integer.");
+        continue;
+      }
+
+      try {
+        for (let i = 0; i < n; i++) {
+          const message = getMaliciousLog();
+
+          await publishGameLog(publishCh, username, message);
+        }
+
+        console.log(`Published ${n} game logs successfully!`);
+      } catch (err) {
+        console.error("Failed to publish game logs:", err);
+      }
     } else {
       console.log("Unknown command");
       continue;
