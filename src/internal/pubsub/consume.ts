@@ -53,7 +53,7 @@ export async function subscribe<T>(
     simpleQueueType,
   );
 
-  await ch.prefetch(1);
+  await ch.prefetch(10);
 
   await ch.consume(queue.queue, async (message: amqp.ConsumeMessage | null) => {
     if (message === null) {
